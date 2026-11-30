@@ -487,7 +487,49 @@ export type CampaignContent = {
   // pierde y el que no lo encuentra no entra.
   codigo?: string;
   codigoLabel?: string;
+  // Paleta del mail. Si no viene, la de siempre (amarillo + marrón).
+  // "negro" es la de Black Friday: negro con grises y blancos.
+  tema?: "yokoo" | "negro";
 };
+
+// Las dos paletas del mail de campaña, en un solo lugar. Cambiar un color
+// acá lo cambia en todo el mail; antes estaban repetidos en cada línea.
+const PALETAS = {
+  yokoo: {
+    fondo: "#f5ee93",
+    tarjeta: "#3a2115",
+    tarjetaBorde: "",
+    titulo: "#f6efa3",
+    texto: "rgba(246,239,163,.88)",
+    saludo: "rgba(246,239,163,.75)",
+    tenue: "rgba(246,239,163,.6)",
+    codigoFondo: "rgba(246,239,163,.08)",
+    codigoBorde: "rgba(246,239,163,.45)",
+    botonFondo: "#f6efa3",
+    botonTexto: "#3a2115",
+    pie: "rgba(58,33,21,.6)",
+    pieLink: "rgba(58,33,21,.75)",
+    logo: "logo-yokoo-studio.png",
+  },
+  negro: {
+    fondo: "#0d0d0d",
+    tarjeta: "#000000",
+    // Sobre un fondo casi negro la tarjeta se perdería sin este borde.
+    tarjetaBorde: " border:1px solid #272727;",
+    titulo: "#ffffff",
+    texto: "rgba(255,255,255,.74)",
+    saludo: "rgba(255,255,255,.6)",
+    tenue: "rgba(255,255,255,.52)",
+    codigoFondo: "rgba(255,255,255,.07)",
+    codigoBorde: "rgba(255,255,255,.42)",
+    botonFondo: "#ffffff",
+    botonTexto: "#000000",
+    pie: "rgba(255,255,255,.5)",
+    pieLink: "rgba(255,255,255,.7)",
+    // El logo de siempre es marrón oscuro: sobre negro no se vería.
+    logo: "logo-yokoo-blanco.png",
+  },
+} as const;
 
 export type CampaignRecipient = {
   email: string;
@@ -538,10 +580,12 @@ function renderImages(urls: string[], alt: string): string {
 }
 
 export function renderCampaignHtml(opts: CampaignContent & { name: string; unsubUrl: string }): string {
+  const p = PALETAS[opts.tema === "negro" ? "negro" : "yokoo"];
+
   const paragraphs = opts.paragraphs
     .map(
-      (p) =>
-        `<p style="margin:0 0 14px; color:rgba(246,239,163,.88); font-size:15px; line-height:1.55;">${escapeHtml(p)}</p>`,
+      (t) =>
+        `<p style="margin:0 0 14px; color:${p.texto}; font-size:15px; line-height:1.55;">${escapeHtml(t)}</p>`,
     )
     .join("");
 
@@ -551,42 +595,42 @@ export function renderCampaignHtml(opts: CampaignContent & { name: string; unsub
   );
 
   const codigo = opts.codigo
-    ? `<table role="presentation" width="100%" style="margin:0 0 18px;"><tr><td style="background:rgba(246,239,163,.08); border:1px dashed rgba(246,239,163,.45); border-radius:12px; padding:14px 12px; text-align:center;">` +
-      `<p style="margin:0 0 6px; color:rgba(246,239,163,.6); font-size:11px; text-transform:uppercase; letter-spacing:.08em;">${escapeHtml(opts.codigoLabel || "Tu contraseña")}</p>` +
-      `<p style="margin:0; color:#f6efa3; font-size:24px; font-weight:800; letter-spacing:2px; word-break:break-all;">${escapeHtml(opts.codigo)}</p>` +
+    ? `<table role="presentation" width="100%" style="margin:0 0 18px;"><tr><td style="background:${p.codigoFondo}; border:1px dashed ${p.codigoBorde}; border-radius:12px; padding:14px 12px; text-align:center;">` +
+      `<p style="margin:0 0 6px; color:${p.tenue}; font-size:11px; text-transform:uppercase; letter-spacing:.08em;">${escapeHtml(opts.codigoLabel || "Tu contraseña")}</p>` +
+      `<p style="margin:0; color:${p.titulo}; font-size:24px; font-weight:800; letter-spacing:2px; word-break:break-all;">${escapeHtml(opts.codigo)}</p>` +
       `</td></tr></table>`
     : "";
 
   const cta =
     opts.ctaText && opts.ctaUrl
-      ? `<a href="${opts.ctaUrl}" style="display:inline-block; margin-top:8px; background:#f6efa3; color:#3a2115; text-decoration:none; font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.04em; padding:13px 24px; border-radius:999px;">${escapeHtml(opts.ctaText)}</a>`
+      ? `<a href="${opts.ctaUrl}" style="display:inline-block; margin-top:8px; background:${p.botonFondo}; color:${p.botonTexto}; text-decoration:none; font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.04em; padding:13px 24px; border-radius:999px;">${escapeHtml(opts.ctaText)}</a>`
       : "";
 
   const footnote = opts.footnote
-    ? `<p style="margin:16px 0 0; color:rgba(246,239,163,.6); font-size:12.5px; line-height:1.5;">${escapeHtml(opts.footnote)}</p>`
+    ? `<p style="margin:16px 0 0; color:${p.tenue}; font-size:12.5px; line-height:1.5;">${escapeHtml(opts.footnote)}</p>`
     : "";
 
   return `<!doctype html>
 <html lang="es">
 <head><meta charset="utf-8" /></head>
-<body style="margin:0; padding:24px; background:#f5ee93; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;">
+<body style="margin:0; padding:24px; background:${p.fondo}; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;">
   <table role="presentation" width="100%" style="max-width:420px; margin:0 auto;">
     <tr><td style="text-align:center; padding-bottom:18px;">
-      <img src="https://givnsohzgsugvrfuftcm.supabase.co/storage/v1/object/public/assets/logo-yokoo-studio.png" width="190" alt="Yokoo Studio" style="display:block; margin:0 auto; width:190px; height:auto; max-width:100%;" />
+      <img src="https://givnsohzgsugvrfuftcm.supabase.co/storage/v1/object/public/assets/${p.logo}" width="190" alt="Yokoo Studio" style="display:block; margin:0 auto; width:190px; height:auto; max-width:100%;" />
     </td></tr>
     ${image}
-    <tr><td style="background:#3a2115; border-radius:20px; padding:28px 24px; text-align:center;">
-      ${opts.name ? `<p style="margin:0 0 6px; color:rgba(246,239,163,.75); font-size:14px;">Hola ${escapeHtml(opts.name)},</p>` : ""}
-      <p style="margin:0 0 16px; color:#f6efa3; font-size:21px; font-weight:800; line-height:1.3;">${escapeHtml(opts.headline)}</p>
+    <tr><td style="background:${p.tarjeta};${p.tarjetaBorde} border-radius:20px; padding:28px 24px; text-align:center;">
+      ${opts.name ? `<p style="margin:0 0 6px; color:${p.saludo}; font-size:14px;">Hola ${escapeHtml(opts.name)},</p>` : ""}
+      <p style="margin:0 0 16px; color:${p.titulo}; font-size:21px; font-weight:800; line-height:1.3;">${escapeHtml(opts.headline)}</p>
       ${paragraphs}
       ${codigo}
       ${cta}
       ${footnote}
     </td></tr>
     <tr><td style="padding:18px 8px 0; text-align:center;">
-      <p style="margin:0; color:rgba(58,33,21,.6); font-size:11.5px; line-height:1.5;">
+      <p style="margin:0; color:${p.pie}; font-size:11.5px; line-height:1.5;">
         Recibís esto porque estás registrado/a en Yokoo Club.<br />
-        <a href="${opts.unsubUrl}" style="color:rgba(58,33,21,.75);">No quiero recibir más novedades</a>
+        <a href="${opts.unsubUrl}" style="color:${p.pieLink};">No quiero recibir más novedades</a>
       </p>
     </td></tr>
   </table>
@@ -756,6 +800,95 @@ export async function sendNavidadCodeEmail(opts: {
 </html>`;
 
   return await sendViaResend(opts.apiKey, opts.toEmail, "Gracias. Esto es para vos", html, "código de Navidad");
+}
+
+// Recordatorio del código de Navidad, para quien todavía no lo usó (2/12/2026).
+// De los 27 que salieron el 12/11 no lo usó nadie: cayeron justo con el Black
+// Friday encima, donde había hasta 40% en toda la web, así que un 25% no
+// servía para nada. Ahora que terminó, el código vuelve a ser el mejor precio.
+//
+// Lleva link de baja, como cualquier mail que no sea estrictamente del pedido.
+export async function sendNavidadRecordatorioEmail(opts: {
+  apiKey: string;
+  toEmail: string;
+  displayName: string | null;
+  code: string;
+  percent: number;
+  hasta: string; // "8 de diciembre"
+  tiendaUrl: string;
+  unsubUrl: string;
+}): Promise<boolean> {
+  const name = (opts.displayName || "").trim().split(/\s+/)[0];
+
+  const html = `<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0; padding:24px; background:#f5ee93; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;">
+  <table role="presentation" width="100%" style="max-width:420px; margin:0 auto;">
+    <tr><td style="text-align:center; padding-bottom:18px;">
+      <img src="https://givnsohzgsugvrfuftcm.supabase.co/storage/v1/object/public/assets/logo-yokoo-studio.png" width="190" alt="Yokoo Studio" style="display:block; margin:0 auto; width:190px; height:auto; max-width:100%;" />
+    </td></tr>
+    <tr><td style="background:#3a2115; border-radius:20px; padding:28px 24px; text-align:center;">
+      ${name ? `<p style="margin:0 0 6px; color:rgba(246,239,163,.75); font-size:14px;">Hola ${escapeHtml(name)},</p>` : ""}
+      <p style="margin:0 0 16px; color:#f6efa3; font-size:21px; font-weight:800; line-height:1.3;">ERA PARA VOS</p>
+      <p style="margin:0 0 14px; color:rgba(246,239,163,.88); font-size:15px; line-height:1.55;">Compraste en el Cyber y te dejamos un ${opts.percent}% que no le dimos a nadie más.</p>
+      <p style="margin:0 0 14px; color:rgba(246,239,163,.88); font-size:15px; line-height:1.55;">Lo seguís teniendo. Vence el ${escapeHtml(opts.hasta)}.</p>
+      <p style="margin:4px 0 6px; color:rgba(246,239,163,.6); font-size:11px; text-transform:uppercase; letter-spacing:.08em;">Tu código</p>
+      <p style="margin:0 0 20px; color:#f6efa3; font-size:26px; font-weight:800; letter-spacing:2px;">${escapeHtml(opts.code)}</p>
+      <a href="${opts.tiendaUrl}" style="display:inline-block; background:#f6efa3; color:#3a2115; text-decoration:none; font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.04em; padding:13px 24px; border-radius:999px;">Usar mi código</a>
+      <p style="margin:16px 0 0; color:rgba(246,239,163,.6); font-size:12.5px; line-height:1.5;">El código es personal y de un solo uso. 3 y 6 cuotas sin interés · 10% extra pagando por transferencia · Envío gratis desde $100.000.</p>
+    </td></tr>
+    <tr><td style="padding:18px 8px 0; text-align:center;">
+      <p style="margin:0; color:rgba(58,33,21,.6); font-size:11.5px; line-height:1.5;">Recibís esto porque comprás en Yokoo. <a href="${opts.unsubUrl}" style="color:rgba(58,33,21,.75);">Darme de baja</a>.</p>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  return await sendViaResend(
+    opts.apiKey, opts.toEmail, "Esto no se lo damos a nadie más", html, "recordatorio de Navidad");
+}
+
+// Aviso de que volvió una prenda que alguien estaba esperando (30/11/2026).
+//
+// No lleva link de baja y es a propósito: no es una lista, es UN mail que la
+// persona pidió explícitamente, por una prenda y un talle. Por eso el pie lo
+// aclara: no le vamos a escribir por nada más.
+export async function sendStockVueltoEmail(opts: {
+  apiKey: string;
+  toEmail: string;
+  producto: string;
+  talle: string | null;
+  url: string;
+  imagen: string | null;
+}): Promise<boolean> {
+  const conTalle = opts.talle ? `${opts.producto}, talle ${opts.talle}` : opts.producto;
+
+  const html = `<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0; padding:24px; background:#f5ee93; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;">
+  <table role="presentation" width="100%" style="max-width:420px; margin:0 auto;">
+    <tr><td style="text-align:center; padding-bottom:18px;">
+      <img src="https://givnsohzgsugvrfuftcm.supabase.co/storage/v1/object/public/assets/logo-yokoo-studio.png" width="190" alt="Yokoo Studio" style="display:block; margin:0 auto; width:190px; height:auto; max-width:100%;" />
+    </td></tr>
+    <tr><td style="background:#3a2115; border-radius:20px; padding:28px 24px; text-align:center;">
+      <p style="margin:0 0 16px; color:#f6efa3; font-size:21px; font-weight:800; line-height:1.3;">VOLVIÓ</p>
+      ${opts.imagen ? `<img src="${escapeHtml(opts.imagen)}" width="200" alt="" style="display:block; margin:0 auto 18px; width:200px; height:auto; max-width:100%; border-radius:14px;" />` : ""}
+      <p style="margin:0 0 14px; color:rgba(246,239,163,.88); font-size:15px; line-height:1.55;">Pediste que te avisáramos. <strong style="color:#f6efa3;">${escapeHtml(conTalle)}</strong> está de nuevo en la web.</p>
+      <p style="margin:0 0 20px; color:rgba(246,239,163,.88); font-size:15px; line-height:1.55;">Les avisamos a todos los que lo estaban esperando.</p>
+      <a href="${opts.url}" style="display:inline-block; background:#f6efa3; color:#3a2115; text-decoration:none; font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.04em; padding:13px 24px; border-radius:999px;">Verlo</a>
+      <p style="margin:16px 0 0; color:rgba(246,239,163,.6); font-size:12.5px; line-height:1.5;">3 y 6 cuotas sin interés · 10% extra pagando por transferencia · Envío gratis desde $100.000.</p>
+    </td></tr>
+    <tr><td style="padding:18px 8px 0; text-align:center;">
+      <p style="margin:0; color:rgba(58,33,21,.6); font-size:11.5px; line-height:1.5;">Te llegó esto porque pediste el aviso por esta prenda. No te vamos a escribir por nada más.</p>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  return await sendViaResend(
+    opts.apiKey, opts.toEmail, `Volvió: ${opts.producto}`, html, "aviso de stock");
 }
 
 // Aviso al dueño cuando sale la tanda, con el mismo criterio que el resto:

@@ -35,9 +35,9 @@ $campania = Get-Content -Raw -Encoding UTF8 $rutaJson | ConvertFrom-Json
 # archivo queda el marcador __CLAVE_WEB__ y acá se reemplaza por el valor
 # real, que está en ..\.secrets\ (ignorado por git).
 if ($campania.codigo -eq "__CLAVE_WEB__") {
-  $rutaClave = Join-Path $raiz ".secrets\clave-web-cyber.txt"
+  $rutaClave = Join-Path $raiz ".secrets\clave-web.txt"
   if (-not (Test-Path $rutaClave)) {
-    throw "Esta campaña lleva la contraseña de la web y falta .secrets\clave-web-cyber.txt"
+    throw "Esta campaña lleva la contraseña de la web y falta .secrets\clave-web.txt"
   }
   $campania.codigo = (Get-Content -Raw $rutaClave).Trim()
 }

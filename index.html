@@ -677,6 +677,12 @@
     </section>
 
     <section class="panel">
+      <h2 class="panel-title">Lo más esperado</h2>
+      <p class="panel-copy">Gente que dejó su mail en una prenda agotada para que le avisemos cuando vuelva. Sirve para decidir qué reponer: lo de arriba es lo que más piden.</p>
+      <div id="esperados-list"></div>
+    </section>
+
+    <section class="panel">
       <h2 class="panel-title">Clientes registrados</h2>
       <p class="panel-copy">Buscá por nombre o mail. "Descargar CSV" abre la lista completa como planilla (Excel, Google Sheets).</p>
       <div class="row">
@@ -1178,7 +1184,90 @@
     };
     document.getElementById("customers-csv-btn").onclick = downloadCustomersCsv;
 
+    await renderEsperados();
     await renderReviews();
+  }
+
+  // ---------- lo más esperado ----------
+  // Quién está esperando que vuelva una prenda agotada (lo deja el formulario
+  // "Avisame cuando vuelva" de la ficha de producto). Se agrupa por prenda y
+  // talle, porque reponer es una decisión por talle: que diez personas
+  // esperen una remera no dice nada si cinco quieren el S y cinco el XL.
+  async function renderEsperados() {
+    var wrap = document.getElementById("esperados-list");
+    wrap.innerHTML = "";
+
+    var res = await supabase
+      .from("stock_avisos")
+      .select("product_id, product_name, product_handle, talle, created_at, notified_at")
+      .order("created_at", { ascending: true });
+
+    if (res.error) {
+      wrap.innerHTML = '<p class="empty-state">No se pudo leer la lista.</p>';
+      return;
+    }
+
+    var filas = res.data || [];
+    var pendientes = filas.filter(function (f) { return !f.notified_at; });
+    var yaAvisados = filas.length - pendientes.length;
+
+    if (!pendientes.length) {
+      wrap.innerHTML = '<p class="empty-state">' +
+        (yaAvisados
+          ? "Nadie esperando ahora mismo. " + (yaAvisados === 1 ? "Ya se avisó a 1 persona." : "Ya se avisó a " + yaAvisados + " personas.")
+          : "Todavía no se anotó nadie.") +
+        "</p>";
+      return;
+    }
+
+    // Agrupo por prenda + talle.
+    var grupos = {};
+    pendientes.forEach(function (f) {
+      var nombre = f.product_name || ("Producto " + f.product_id);
+      var clave = nombre + "||" + (f.talle || "");
+      if (!grupos[clave]) {
+        grupos[clave] = {
+          nombre: nombre,
+          talle: f.talle,
+          handle: f.product_handle,
+          cuantos: 0,
+          desde: f.created_at
+        };
+      }
+      grupos[clave].cuantos++;
+      // Las filas vienen de la más vieja a la más nueva, así que la primera
+      // que toca cada grupo ya es la que más tiempo lleva esperando.
+      if (f.created_at < grupos[clave].desde) grupos[clave].desde = f.created_at;
+    });
+
+    var lista = Object.keys(grupos).map(function (k) { return grupos[k]; });
+    lista.sort(function (a, b) {
+      if (b.cuantos !== a.cuantos) return b.cuantos - a.cuantos;
+      return a.desde < b.desde ? -1 : 1;   // a igual cantidad, primero el que espera hace más
+    });
+
+    var total = document.createElement("p");
+    total.className = "panel-copy";
+    total.style.margin = "0 0 .6rem";
+    total.innerHTML = "<strong>" + pendientes.length + "</strong> " +
+      (pendientes.length === 1 ? "persona esperando" : "personas esperando") +
+      " en " + lista.length + (lista.length === 1 ? " combinación" : " combinaciones") +
+      (yaAvisados ? " · " + yaAvisados + (yaAvisados === 1 ? " ya avisada" : " ya avisadas") : "");
+    wrap.appendChild(total);
+
+    lista.forEach(function (g) {
+      var row = document.createElement("div");
+      row.className = "cust-row";
+      var titulo = g.handle
+        ? '<a href="https://www.yokoo.com.ar/productos/' + g.handle + '/" target="_blank" rel="noopener" style="color:inherit;">' + escapeHtml(g.nombre) + "</a>"
+        : escapeHtml(g.nombre);
+      row.innerHTML =
+        '<div><div class="cust-email">' + titulo + '</div>' +
+        '<div class="cust-meta">' + (g.talle ? "Talle " + escapeHtml(g.talle) : "Sin talle") +
+        " · el primero espera desde el " + fmtDate(g.desde) + "</div></div>" +
+        '<div class="cust-meta" style="text-align:right; white-space:nowrap;"><strong>' + g.cuantos + "</strong></div>";
+      wrap.appendChild(row);
+    });
   }
 
   // ---------- reseñas ----------

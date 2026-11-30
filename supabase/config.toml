@@ -159,3 +159,37 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/navidad-codigos/deno.json"
 entrypoint = "./functions/navidad-codigos/index.ts"
+
+# Precios de hoy para el carrusel "BUY THE OUTFIT" de la home. Es información
+# pública (los mismos precios de la tienda), así que no lleva secreto: por eso
+# verify_jwt = false y CORS abierto. Ver functions/outfit-precios/index.ts.
+[functions.outfit-precios]
+enabled = true
+verify_jwt = false
+import_map = "./functions/outfit-precios/deno.json"
+entrypoint = "./functions/outfit-precios/index.ts"
+
+# Recordatorio del código de Navidad a quien no lo usó. Cada persona tiene SU
+# código, por eso no va por campaign-send. Mismo secreto que las campañas.
+[functions.navidad-recordatorio]
+enabled = true
+verify_jwt = false
+import_map = "./functions/navidad-recordatorio/deno.json"
+entrypoint = "./functions/navidad-recordatorio/index.ts"
+
+# Formulario "avisame cuando vuelva" de la ficha de producto. Endpoint público
+# (lo llama la web sin credenciales): no devuelve nada de la base y tiene topes
+# propios. Ver functions/stock-aviso/index.ts.
+[functions.stock-aviso]
+enabled = true
+verify_jwt = false
+import_map = "./functions/stock-aviso/deno.json"
+entrypoint = "./functions/stock-aviso/index.ts"
+
+# El que revisa si volvió el stock y manda los avisos. Lo llama el cron de la
+# base. Mismo secreto que las campañas.
+[functions.stock-vigilante]
+enabled = true
+verify_jwt = false
+import_map = "./functions/stock-vigilante/deno.json"
+entrypoint = "./functions/stock-vigilante/index.ts"

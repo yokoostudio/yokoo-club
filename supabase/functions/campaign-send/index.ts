@@ -25,7 +25,14 @@ const OWNER_EMAIL = "jcdibastiano@gmail.com";
 
 // Tope de seguridad: si la lista crece más que esto, la corrida se corta y
 // avisa, en vez de mandar miles de mails por un error de filtro.
-const MAX_PER_RUN = 1000;
+//
+// 26/11/2026: pasó de 1000 a 2000. La lista del Club llegó a 1390 personas
+// de verdad y el tope la frenaba. Ojo: hasta hoy este número NO estaba
+// protegiendo nada, porque la consulta a la base devolvía 1000 filas como
+// máximo y el tope comparaba contra ese recorte, no contra la lista real.
+// Ahora la lista se lee completa (ver más abajo) y el tope vuelve a servir
+// para lo que fue pensado.
+const MAX_PER_RUN = 2000;
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -75,6 +82,9 @@ Deno.serve(async (req: Request) => {
     footnote: body?.footnote ? String(body.footnote) : undefined,
     codigo: body?.codigo ? String(body.codigo) : undefined,
     codigoLabel: body?.codigoLabel ? String(body.codigoLabel) : undefined,
+    // Cualquier valor que no sea "negro" cae en la paleta de siempre, así
+    // un dedazo en el json no manda un mail con los colores cambiados.
+    tema: String(body?.tema || "") === "negro" ? "negro" : undefined,
   };
 
   const audiencia = ["compraron","no_compraron"].includes(String(body?.audiencia || ""))
@@ -121,15 +131,30 @@ Deno.serve(async (req: Request) => {
   }
 
   // --- Destinatarios reales -------------------------------------------------
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/customers?select=id,email,display_name&unsubscribed=is.false&email=not.is.null&order=email`,
-    { headers: svcHeaders },
-  );
-  if (!res.ok) {
-    console.error("Error leyendo customers:", res.status, await res.text());
-    return json({ error: "No se pudo leer la lista de clientes" }, 500);
+  // La API de Supabase devuelve como mucho 1000 filas por pedido, y NO avisa
+  // que recortó: simplemente trae menos. Con la lista en 1390 personas eso
+  // dejaba a 390 sin el mail, en silencio. Por eso se pide de a tandas con
+  // el header Range hasta que una tanda viene incompleta.
+  type Cliente = { id: string; email: string; display_name: string | null };
+  const TANDA = 1000;
+  let customers: Cliente[] = [];
+  for (let desde = 0; ; desde += TANDA) {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/customers?select=id,email,display_name&unsubscribed=is.false&email=not.is.null&order=email`,
+      { headers: { ...svcHeaders, Range: `${desde}-${desde + TANDA - 1}` } },
+    );
+    if (!res.ok) {
+      console.error("Error leyendo customers:", res.status, await res.text());
+      return json({ error: "No se pudo leer la lista de clientes" }, 500);
+    }
+    const tanda = (await res.json()) as Cliente[];
+    customers = customers.concat(tanda);
+    if (tanda.length < TANDA) break;
+    // Cinturón de seguridad: si algún día la paginación se comporta raro,
+    // que no quede dando vueltas para siempre.
+    if (customers.length > 100000) break;
   }
-  let customers = (await res.json()) as { id: string; email: string; display_name: string | null }[];
+  console.log(`Destinatarios leídos: ${customers.length}`);
 
   // --- Segmentación por compras --------------------------------------------
   // "compraron" / "no_compraron" miran las compras web registradas entre
